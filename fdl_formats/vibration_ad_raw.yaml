@@ -1,0 +1,28 @@
+format: vibration_ad_raw
+version: "1.1.0"
+media_type: vibration
+description: "风机主轴承振动采集原始信号（AD 采样，多通道交织存储）"
+encoding:
+  byte_order: little-endian
+fields:
+  - name: header
+    type: struct
+    fields:
+      - {name: magic, type: bytes, length: 4}
+      - {name: start_time_ms, type: uint64, offset: 4, unit: "ms",
+         description: "采集起点 UTC 毫秒时间戳（全文件唯一时间锚点，后续按 1/sample_rate 推进）"}
+      - {name: sample_rate, type: uint32, offset: 12, unit: "Hz"}
+      - {name: channel_count, type: uint16, offset: 16}
+      - {name: bit_width, type: uint16, offset: 18}
+  - name: samples
+    type: record
+    count_expr: "eof"
+    fields:
+      - name: channels
+        type: array
+        count_expr: "header.channel_count"
+        layout: interleaved
+        element_type: int16
+        scale: 0.000305
+        offset_bias: 0.0
+        unit: "V"

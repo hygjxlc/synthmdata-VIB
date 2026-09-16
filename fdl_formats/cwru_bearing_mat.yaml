@@ -1,0 +1,15 @@
+format: cwru_bearing_mat
+version: "1.1.0"
+media_type: vibration
+description: "CWRU 轴承故障基准数据（.mat，12/48kHz，变量名含 DE/FE/BA 通道与转速）——委托解析"
+encoding:
+  header_magic: "4D41544C41422035"
+fields:
+  - name: channels
+    type: delegate
+    parser: mat
+    extract:
+      - {name: drive_end, path: "X118_DE_time", type: array<float64>, unit: "V"}
+      - {name: fan_end, path: "X118_FE_time", type: array<float64>, unit: "V"}
+      - {name: base_acc, path: "X118_BA_time", type: array<float64>, unit: "V"}
+      - {name: rpm, path: "X118RPM", type: float64, unit: "rpm"}
