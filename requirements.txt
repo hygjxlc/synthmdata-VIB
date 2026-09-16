@@ -1,0 +1,9 @@
+# 数据合成工具集（synthmdata）依赖。
+# 复用 FDL-engine 的 app.fdl 解析器（sys.path 注入），
+# app.fdl 仅需 pyarrow + yaml，两者本文件已含。
+pydantic        # task.yaml schema（BaseModel）
+PyYAML          # task.yaml 与 FDL 描述加载
+pyarrow         # Parquet（标定读 + 归档写）
+numpy           # 波形合成与统计
+scipy           # Hilbert 包络谱 / 分布对齐
+pytest          # 测试
