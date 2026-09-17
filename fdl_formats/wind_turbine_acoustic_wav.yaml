@@ -1,0 +1,22 @@
+format: wind_turbine_acoustic_wav
+version: "1.0.0"
+media_type: audio
+description: "风电机组声纹采集 WAV（PCM，44.1 kHz 单声道 16 bit，30 s 标准切片）——
+  用于叶片结冰/齿轮箱/轴承等故障的声学诊断；委托 soundfile 解析"
+
+encoding:
+  header_magic: "52494646"
+
+fields:
+  - name: wav
+    type: delegate
+    parser: wav
+    extract:
+      - {name: sample_rate, path: "samplerate", type: uint32, unit: "Hz"}
+      - {name: channels, path: "channels", type: uint16}
+      - {name: bits_per_sample, path: "subtype_bits", type: uint16}
+      - {name: duration, path: "duration", type: float64, unit: "s"}
+      - {name: start_time_ms, path: "meta.start_time_ms", type: uint64, unit: "ms",
+         description: "采集起始时刻（若厂商在 LIST/INFO 块写入）"}
+      - {name: samples, path: "samples", type: array<float64>, unit: "1",
+         description: "PCM 波形样本（归一化 -1..1，单声道 flatten）"}
