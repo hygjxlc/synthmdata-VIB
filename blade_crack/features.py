@@ -44,6 +44,21 @@ def spectrum_peak(x: np.ndarray, fs: float,
     return _parabolic(freqs, spec, k)
 
 
+def welch_spectrum_peak(x: np.ndarray, fs: float,
+                        band: tuple[float, float] = (20.0, 500.0),
+                        nperseg: int = 8192) -> float:
+    """Welch PSD 带内峰（标定共振口径，复现真实声纹锚点）。
+
+    真实开裂 75.4Hz / 结冰 172.3Hz 锚点均在此口径（8192/4096）下复现；
+    全时长 FFT（spectrum_peak）会被周期冲击串的 11.4Hz 线谱谐波抬峰逃逸。
+    """
+    freqs, psd = scipy.signal.welch(x, fs, nperseg=nperseg,
+                                    noverlap=nperseg // 2)
+    lo = int(np.searchsorted(freqs, band[0]))
+    hi = int(np.searchsorted(freqs, band[1]))
+    return float(freqs[lo + int(np.argmax(psd[lo:hi]))])
+
+
 def envelope_spectrum_peak(x: np.ndarray, fs: float) -> float:
     """包络谱峰值频率（抛物线插值）；低于 1Hz 剔除（直流漂移）。"""
     env = np.abs(scipy.signal.hilbert(x))
