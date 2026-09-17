@@ -1,0 +1,32 @@
+task_id: SYN-AUD-20260916-001
+config_ver: "Switch10-CFG-2026-09-16"
+
+modality: audio
+algorithm: blade_crack_impact
+
+turbine:
+  blades: 3
+  rotor_rpm: 26
+
+fault:
+  type: crack
+  severity: mild
+
+operating:
+  sample_rate_hz: 44100
+  duration_s: 30
+
+calibration:
+  source: sample_real_out/叶片开裂1.wav
+  fdl: fdl_formats/wind_turbine_acoustic_wav.yaml
+
+synthesis:
+  seed: 42
+  snr_db: 15    # 标定：能量比 15 → noisecheck 帧分位口径 ≈11.25dB（≥11 设计目标）
+  harmonics: 3
+
+posterior:
+  interpreter: noisecheck/.venv/Scripts/python.exe
+
+output:
+  root: synthetic

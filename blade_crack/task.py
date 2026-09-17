@@ -33,7 +33,7 @@ class CalibrationSpec(BaseModel):
 
 class SynthesisSpec(BaseModel):
     seed: int
-    snr_db: float = 11.0                # 信号/背景能量比（20log10 语义）
+    snr_db: float = 15.0                # 信号/背景能量比（20log10）；标定：15 → noisecheck 帧分位口径≈11.25dB
     harmonics: int = 3
 
 
