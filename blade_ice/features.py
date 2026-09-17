@@ -1,7 +1,8 @@
 """特征频率推导与验收锚点：BPF（工况推导）+ 谱峰工具（抛物线插值）。
 
 与 blade_crack.features 同构（工具间零相互依赖，按规格决策 4 复制）；
-blade_ice 无周期冲击，不含包络谱工具，改为频谱前 N 显著峰。
+blade_ice 无周期冲击，不含包络谱工具：验收锚点 = 频谱前 N 显著峰 +
+Welch 口径真实侧锚点（welch_spectrum_peak 复现 172.3Hz）。
 """
 from __future__ import annotations
 
@@ -70,6 +71,21 @@ def spectrum_peaks(x: np.ndarray, fs: float, band: tuple[float, float],
         if len(out) >= top_n:
             break
     return out
+
+
+def welch_spectrum_peak(x: np.ndarray, fs: float,
+                        band: tuple[float, float] = (20.0, 500.0),
+                        nperseg: int = 8192) -> float:
+    """Welch PSD 带内峰（标定锚点口径，复现真实结冰声纹锚点）。
+
+    真实结冰 172.3Hz 锚点在此口径（8192/4096）下复现；
+    全时长 FFT（spectrum_peak）被时变 184.6Hz 谱线主导，不为规格锚点口径。
+    """
+    freqs, psd = scipy.signal.welch(x, fs, nperseg=nperseg,
+                                    noverlap=nperseg // 2)
+    lo = int(np.searchsorted(freqs, band[0]))
+    hi = int(np.searchsorted(freqs, band[1]))
+    return float(freqs[lo + int(np.argmax(psd[lo:hi]))])
 
 
 def verify_freq(measured_hz: float, expected_hz: float,
