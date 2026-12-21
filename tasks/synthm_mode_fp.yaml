@@ -1,0 +1,42 @@
+# 落地任务⑤：FP 通流部件问题（建议新增组 · 有真实数据）
+#
+# 机理：叶片通过频率 BPF = B·fr 载波，[1+m·cos(2πfr·t)] 转频调制边带。
+# 参数：shaft_rpm=1500 → fr=25 Hz；B=8 → BPF=200 Hz；
+#       severity_band=moderate → 主导度 0.38 / 调制深度 0.25
+task_id: SYN-VIB-20261215-005
+config_ver: "Switch10-CFG-2026-12-15"
+
+modality: vibration
+algorithm: rotating_machinery_fault
+
+mode:
+  mode: FP
+  blade_count: 8
+  sideband_order: 1.0
+
+fault:
+  severity_band: moderate
+
+operating:
+  shaft_rpm: 1500
+  sample_rate_hz: 2560
+  duration_s: 51.2
+
+calibration:
+  source: ../data/hn_fdl_by_fault/WP-GEN-EC/sample/ZD-WP-RM-FL-GEN-EC-001-VIB-0001.json.head.json
+  fdl: fdl_formats/vibration_ad_raw.yaml
+  position_id: 1
+  resonance_hz: 600.0
+
+synthesis:
+  seed: 42
+  jitter_pct: 0.0
+  snr_db: 20
+  harmonics: 3
+
+posterior:
+  interpreter: noisecheck/.venv/Scripts/python.exe
+  cli: noisecheck/app/cli/noise_check.py
+
+output:
+  root: synthetic

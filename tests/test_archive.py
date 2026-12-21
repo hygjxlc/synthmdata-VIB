@@ -4,6 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
+from synthm import ALGORITHM_VERSION, CALIBER_VER
 from synthm.archive import (archive, build_descriptor, build_run_json,
                             dist_alignment, evt_id_of)
 from synthm.task import TaskConfig
@@ -44,8 +45,12 @@ def test_build_run_json_has_six_fields():
     assert d["input_samples"]["seed_set"] == [42]
     assert d["input_samples"]["sample_ref"] == \
         "sample_real_out/cwru_bearing_mat.parquet"
+    assert d["algorithm"] == {"name": "bearing_impact_response",
+                            "version": ALGORITHM_VERSION}
+    assert d["caliber_ver"] == CALIBER_VER
     assert d["quality"]["m6_pass_rate"] == 1.0
     assert d["quality"]["dist_alignment"] == {"psd_wass": 1.0, "hist_kl": 2.0}
+    assert d["quality"]["training_usability"] is None
     assert d["reject_reason"] is None
 
 
@@ -54,7 +59,8 @@ def test_build_descriptor_indicator_one():
     assert d["generated_data_indicator"] == 1
     assert d["task_id"] == "SYN-VIB-20260916-001"
     assert d["config_ver"] == "Switch10-CFG-2026-09-16"
-    assert d["algorithm"] == "bearing_impact_response"
+    assert d["algorithm"] == {"name": "bearing_impact_response",
+                            "version": ALGORITHM_VERSION}
 
 
 def test_dist_alignment_identical_is_zero():

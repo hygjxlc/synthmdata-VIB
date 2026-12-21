@@ -1,0 +1,39 @@
+# 落地任务②：UB 转子不平衡（经典旋转机械振动故障 · 必须新增组）
+#
+# 机理：1×fr 主导，弱 2×/3× 伴生（2×/1× ≤ 0.8），低峭度（无冲击）。
+# 参数：shaft_rpm=1500 → fr=25 Hz；severity_band=moderate → 主导度 0.45
+task_id: SYN-VIB-20261215-002
+config_ver: "Switch10-CFG-2026-12-15"
+
+modality: vibration
+algorithm: rotating_machinery_fault
+
+mode:
+  mode: UB
+
+fault:
+  severity_band: moderate
+
+operating:
+  shaft_rpm: 1500
+  sample_rate_hz: 2560
+  duration_s: 51.2
+
+calibration:
+  source: ../data/hn_fdl_by_fault/WP-GEN-EC/sample/ZD-WP-RM-FL-GEN-EC-001-VIB-0001.json.head.json
+  fdl: fdl_formats/vibration_ad_raw.yaml
+  position_id: 1
+  resonance_hz: 600.0
+
+synthesis:
+  seed: 42
+  jitter_pct: 0.0
+  snr_db: 20
+  harmonics: 3
+
+posterior:
+  interpreter: noisecheck/.venv/Scripts/python.exe
+  cli: noisecheck/app/cli/noise_check.py
+
+output:
+  root: synthetic

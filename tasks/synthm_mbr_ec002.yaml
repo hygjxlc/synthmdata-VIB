@@ -1,0 +1,59 @@
+# 落地任务④：MBR-EC-002 主轴承电气与控制信号异常（开关型，直流偏置）
+#
+# 故障描述（平台原文）：系统部位=传动变速系统；原因=**主轴承接近开关故障**
+# 实测记录 ZD-WP-RM-FL-MBR-EC-002-VIB-0001（positionId=61，fs=12800，
+# 131072 点 = 10.24 s，workingCondition=0、转速/功率/风速全 0、alarmType=1）：
+#   DC = +0.029328、std = 0.008393 → dc_ratio = |DC|/std = **3.49σ**
+#   峭度 2.92、crest 4.24 → 高斯附近，无冲击
+#   包络谱 20.31/39.06/43.75 Hz，**无 BPFO/BPFI 族** → 不是轴承缺陷
+# 机理：接近开关（键相/转速通道）故障 → 通道直流工作点整体偏移，波形变成
+#       「大偏置 + 底噪」，没有转频载波，与机组是否转动无关。
+#
+# 标定源为何不是这条 EC 记录本身
+#   它的 rms = 0.0305，按 noisecheck 归一化口径（物理 × 0.1）只有 0.0031，
+#   低于 rms_floor 0.01 → 产物会被判 VIB_LOW_RMS warning。这是「停机样本 +
+#   平台阈值口径」的固有错配（与 BD 测点 41 同一问题），不是合成缺陷。
+#   因此标定（背景 / 能量 / 采集链路）改用**同测点号 61、同 fs=12800** 的
+#   运行态快照 MBR-BD-002 VIB-0001；故障参数（bias_ratio=3.49、极性）仍取
+#   MBR-EC-002 的实测记录。这条分工与 BD 任务一致：标定用健康/同口径快照，
+#   机理参数用故障实测。
+task_id: SYN-VIB-20261212-002
+config_ver: "MBR-EC002-CFG-2026-12-12"
+
+modality: vibration
+algorithm: ec_electrical_control
+
+ec:
+  subtype: switch
+  rotation_rpm: 0.0      # 开关型无转频载波（实测停机态）
+  bias_ratio: 3.49
+
+fault:
+  # EC 开关型的严重度标尺是 bias_ratio（不是峭度）；severe 档 → 3.49σ
+  severity_band: severe
+
+operating:
+  shaft_rpm: 0.0         # 停机态：合成物不含任何转频分量
+  sample_rate_hz: 12800
+  duration_s: 10.24      # 与实测记录等长（131072 点）
+
+calibration:
+  source: ../data/hn_fdl_verify/ZD-WP-RM-FL-MBR-BD-002/ZD-WP-RM-FL-MBR-BD-002-VIB-0001.json
+  fdl: fdl_formats/vibration_ad_raw.yaml
+  position_id: 61        # 与 EC 记录同测点号、同采样率档
+  # EC 无冲击 → 无「结构共振带」。此值填 MBR-EC-002 实测主峰，仅用于 G2 的
+  # 关心频带上界与留痕。
+  resonance_hz: 176.56
+
+synthesis:
+  seed: 42
+  jitter_pct: 0.0
+  snr_db: 6              # 开关型无载波，信噪比不参与缩放，仅留痕
+  harmonics: 1
+
+posterior:
+  interpreter: noisecheck/.venv/Scripts/python.exe
+  cli: noisecheck/app/cli/noise_check.py
+
+output:
+  root: synthetic

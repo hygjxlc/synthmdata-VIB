@@ -117,6 +117,58 @@ def test_verdict_fail_rejects_and_archives(tmp_path, monkeypatch):
     assert doc["quality"]["m6_pass_rate"] == 0.0
 
 
+def test_g1_g2_layers_take_effect(tmp_path):
+    """P1/P2 接线验收：acquisition 真的量化、interference 真的注入、
+    闸门结果真的落进 run.json。
+
+    用两个 output.root 分别跑「旧行为」与「开 G1+G2」，逐项对比：
+    1) .bin 反读后的电平数——10 bit 必须 ≪ 未量化的 int16
+    2) 99–101 Hz 带内 RMS——注入干扰后必须显著抬升
+    """
+    from synthm.interference import band_rms
+
+    d0 = tmp_path / "plain"
+    d1 = tmp_path / "g1g2"
+    d0.mkdir()
+    d1.mkdir()
+    plain = run(_make_task(d0))
+    assert plain["status"] == "success", plain
+
+    mod = run(_make_task(
+        d1,
+        acquisition={"enabled": True, "bits": 10, "full_scale_v": 4.0},
+        interference={"enabled": True, "components": [
+            {"center_hz": 100.0, "bandwidth_hz": 0.4,
+             "amplitude_rms": 0.06, "phase_walk_hz": 0.1}]},
+    ))
+    assert mod["status"] == "success", mod
+    assert mod["gates"]["passed"] is True, mod["gates"]
+
+    def raw_of(d: Path) -> np.ndarray:
+        p = (d / "synthetic" / TASK_DIR / "audit" / "validation"
+             / f"{TASK_DIR}.bin")
+        # 20 B 头 + int16 采样；工程值 = raw × 0.000305
+        return np.fromfile(p, dtype="<i2", offset=20).astype(np.float64) * 0.000305
+
+    x0, x1 = raw_of(d0), raw_of(d1)
+    assert len(x1) == len(x0) == 60000
+    # 量化生效：10 bit 最多 1024 个电平，未量化时远超此值
+    n0, n1 = np.unique(x0).size, np.unique(x1).size
+    assert n0 > 2000, f"对照组本就量化过？只有 {n0} 个电平"
+    assert n1 <= 1024, f"{n1} 个电平，量化未生效"
+    # 干扰生效：100 Hz 带内能量抬升
+    r0 = band_rms(x0, 12000.0, 99.0, 101.0)
+    r1 = band_rms(x1, 12000.0, 99.0, 101.0)
+    assert r1 > 1.5 * r0, (r0, r1)
+
+    run_json = (d1 / "synthetic" / TASK_DIR / "audit"
+                / f"{TASK_DIR}.run.json")
+    doc = json.loads(run_json.read_text(encoding="utf-8"))
+    assert doc["quality"]["gates"]["passed"] is True
+    assert doc["params"]["acquisition"]["enabled"] is True
+    assert "g1_acquisition" in doc["quality"]["gates"]["gates"]
+
+
 def test_success_criterion_psd_not_worse_than_self(tmp_path):
     """成功判据（规格 §六，相对阈值 K=10）：合成 vs 真实的 PSD
     Wasserstein 距离 ≤ 真实数据段间自对比 × 10。

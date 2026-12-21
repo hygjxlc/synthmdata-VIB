@@ -1,0 +1,88 @@
+# 类别 / 工况清单台账（维度③ 训练可用性 · 层1 覆盖度的盘点对象）
+#
+# 字段说明：
+#   categories[].id          类别唯一标识（<领域>.<资产模板>），评估侧层1 按此键盘点
+#   category.asset_template  scada_sim.template / gen_bt_sim.template 的模板名
+#   category.min_samples     该类最少合成样本数（低于此值评估侧标注为小样本类）
+#   category.tasks[]         可产出该类的任务 YAML（相对 synthmdata 根），每文件对应
+#                            一个独立 run 目录；评估侧类条件保真按 task 聚合
+#   task.condition           工况/故障条件 id（normal / <fault_type> / <fault_type>.<subtype>）
+#   task.fault_type          task.yaml 的 fault.type（none 表示正常基线）
+#   task.sensor_subtype      task.yaml 的 fault.sensor_subtype（仅 type=sensor 时）
+#   task.signal              task.yaml 的 fault.signal（仅故障任务）
+#   category.available_conditions  工具支持但尚无任务 YAML 的工况（待补台账项）
+#
+# 口径：清单只列"声明在仓的任务 YAML"；新增任务 YAML 时同步追加，否则层1 覆盖度
+# 会把该类判为未覆盖。任务 YAML 的真值以文件本身为准，本台账不重复其参数。
+
+schema_ver: "1.0"
+updated_at: "2026-12-17"
+
+categories:
+  - id: scada.oxidation_fan
+    modality: timeseries
+    algorithm: scada_state_machine
+    tool: scada_sim
+    asset_template: oxidation_fan
+    units: ["11", "12", "13"]
+    channels: [current, guide_vane]
+    min_samples: 3
+    tasks:
+      - file: tasks/scada_oxidation_fan_normal.yaml
+        condition: normal
+        fault_type: none
+      - file: tasks/scada_oxidation_fan_demo.yaml
+        condition: wear
+        fault_type: wear
+        signal: current
+      - file: tasks/scada_oxidation_fan_surge.yaml
+        condition: surge
+        fault_type: surge
+        signal: current
+      - file: tasks/scada_oxidation_fan_sensor_spike.yaml
+        condition: sensor.spike
+        fault_type: sensor
+        sensor_subtype: spike
+        signal: current
+    available_conditions:
+      - sensor.drift
+      - sensor.freeze
+      - sensor.step
+
+  - id: wind.gen_bt
+    modality: timeseries
+    algorithm: wind_gen_bt_state_machine
+    tool: gen_bt_sim
+    asset_template: wind_gen_bt
+    units: ["01"]
+    channels: [power, bearing_temp]
+    min_samples: 3
+    tasks:
+      - file: tasks/gen_bt_004_normal.yaml
+        condition: normal
+        fault_type: none
+      - file: tasks/gen_bt_005_normal.yaml
+        condition: normal
+        fault_type: none
+      - file: tasks/gen_bt_006_normal.yaml
+        condition: normal
+        fault_type: none
+      - file: tasks/gen_bt_007_normal.yaml
+        condition: normal
+        fault_type: none
+      - file: tasks/gen_bt_bd001_normal.yaml
+        condition: normal
+        fault_type: none
+      - file: tasks/gen_bt_bd001_bearing_drift.yaml
+        condition: bearing_drift
+        fault_type: bearing_drift
+        signal: bearing_temp
+      - file: tasks/gen_bt_004_bearing_drift.yaml
+        condition: bearing_drift
+        fault_type: bearing_drift
+        signal: bearing_temp
+    available_conditions:
+      - sensor.drift
+      - sensor.freeze
+      - sensor.step
+      - sensor.spike

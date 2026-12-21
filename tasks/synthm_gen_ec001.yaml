@@ -1,0 +1,57 @@
+# 落地任务③：GEN-EC-001 发电机电气与控制信号异常（电气型，运行态）
+#
+# 参数来源（全部来自本文件标定的同一条实测记录，非假设）
+#   记录      = ZD-WP-RM-FL-GEN-EC-001-VIB-0001，positionId=1，fs=2560，
+#               131072 点（51.2 s），meanGenSpeed=1744.23 rpm
+#   故障描述  = 发电机转子引出线故障（停机原因同）
+#   dominance = A1 / rms = 0.377（1× 是最强峰，但只占约 27% 能量，其余是宽带底噪）
+#   1× 频率   = 1744.23 / 60 = 29.07 Hz；2×/1× = 0.023、3×/1× = 0.019
+#   拍频      = 2.50 Hz（频谱 2.50 Hz 峰相对 1× 的 0.297）
+#   峭度 2.95 / crest 4.23 —— 高斯附近，**不是冲击型**，这是 EC 与 BD 的分界
+#   45–105 Hz 能量占比仅 0.93%：教科书预期的 2× 工频电磁峰并不显著，
+#   因此本任务按「转频载波 + 低频拍」建模，不按「工频电磁振动」建模
+#
+# 为何标定源取这条故障记录本身：GEN-EC 只有这一条本地实测（其余 4 案无
+# VIB），而它的 rms=0.1189（noisecheck 归一化口径 0.0119）高于 rms_floor
+# 0.01，可直接承担背景 / 能量 / 采集链路标定。
+task_id: SYN-VIB-20261212-001
+config_ver: "GEN-EC001-CFG-2026-12-12"
+
+modality: vibration
+algorithm: ec_electrical_control
+
+ec:
+  subtype: electrical
+  rotation_rpm: 1744.23
+  dominance: 0.377
+  beat_hz: 2.50
+
+fault:
+  # EC 的严重度标尺是 dominance（不是峭度）；severe 档 → dominance 0.377
+  severity_band: severe
+
+operating:
+  shaft_rpm: 1744.23
+  sample_rate_hz: 2560
+  duration_s: 51.2
+
+calibration:
+  source: ../data/hn_fdl_by_fault/WP-GEN-EC/sample/ZD-WP-RM-FL-GEN-EC-001-VIB-0001.json.head.json
+  fdl: fdl_formats/vibration_ad_raw.yaml
+  position_id: 1
+  # EC 无冲击 → 无「结构共振带」。此值填实测主峰，仅用于 G2 的关心频带上界
+  # （max(3×转频, 此值) = 87.2 Hz ≪ 0.45·fs）与留痕。
+  resonance_hz: 29.06
+
+synthesis:
+  seed: 42
+  jitter_pct: 0.0        # EC 无冲击序列，不加抖动
+  snr_db: 6              # EC 的实际信噪比由 dominance 反解，此值仅留痕
+  harmonics: 3
+
+posterior:
+  interpreter: noisecheck/.venv/Scripts/python.exe
+  cli: noisecheck/app/cli/noise_check.py
+
+output:
+  root: synthetic

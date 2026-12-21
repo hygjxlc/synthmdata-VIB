@@ -1,0 +1,56 @@
+# 落地任务①：MBR-BD-002 主轴轴承外圈（实测反解）
+#
+# 参数来源（全部实测算得，非假设）
+#   fr        = 0.2458 Hz（14.75 rpm），由包络谱 7 个峰对 fr 取整反解
+#   BPFO      = 2.949 Hz = 12 阶
+#   标定源    = VIB-0001（10 天里唯一 8 测点峭度全在 2.26–3.36 的健康快照）
+#   背景/RMS  = 测点 51（故障日峭度 568.76，本身是故障测点；健康态 rms=0.2428）
+#
+# 为何不用测点 41：41 的故障响应更突出（kurt 372→619），但健康态 rms 仅
+# 0.0551，经 noisecheck 归一化（物理×0.1）=0.0055 低于其 0.01 阈值得到处
+# VIB_LOW_RMS warn。该阈值对应物理 rms 0.1，而 MBR 主轴轴承 8 个测点里只
+# 有 101/111 稳定高于它——是阈值口径与低幅值测点不匹配，不是合成缺陷。
+#
+# 轴承几何只用于 G2 交叉校验：n=40 / d/D=0.4 满足 (n/2)(1−d/D)=12，
+# 与实测阶次一致；但 n 与 d/D 的分离值不可解，故特征频率走
+# characteristic_order: 12，不依赖几何。
+task_id: SYN-VIB-20261211-001
+config_ver: "MBR-BD002-CFG-2026-12-11"
+
+modality: vibration
+algorithm: bearing_impact_response
+
+bearing:
+  n_balls: 40
+  ball_diameter_mm: 320.0
+  pitch_diameter_mm: 800.0
+  contact_angle_deg: 0.0
+
+fault:
+  location: outer_race
+  characteristic_order: 12.0
+  severity_band: moderate
+  modulation_index: 0.0
+
+operating:
+  shaft_rpm: 14.75
+  sample_rate_hz: 2560
+  duration_s: 51.2
+
+calibration:
+  source: ../data/hn_fdl_verify/ZD-WP-RM-FL-MBR-BD-002/ZD-WP-RM-FL-MBR-BD-002-VIB-0001.json
+  fdl: fdl_formats/vibration_ad_raw.yaml
+  position_id: 51
+
+synthesis:
+  seed: 42
+  jitter_pct: 0.5
+  snr_db: 6
+  harmonics: 3
+
+posterior:
+  interpreter: noisecheck/.venv/Scripts/python.exe
+  cli: noisecheck/app/cli/noise_check.py
+
+output:
+  root: synthetic

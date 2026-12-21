@@ -1,0 +1,73 @@
+version: "1.0.0"
+media_type: timeseries
+format: wind_gen_bt_csv
+description: "风电发电机轴承温度（GEN-BT）工艺参数（1 分钟采样，UTF-8 BOM 无压缩 CSV）——
+  有功功率 BP(kW) + 发电机三路轴承温度 BS/BT/BU(℃) + 风速 A1(m/s)；fanId 为恒量机组标识。
+  仅保留有值列（华能平台原始宽表 52 个点表编码中 32~34 列为空，合成产物不落空列）。"
+
+encoding:
+  charset: utf-8
+  bom: strip
+  compression: none
+
+# 声明式通道布局（noisecheck 委托通道消费；FDL-engine 忽略本键）：
+# 主信号 = BP（运行判据 BP > run_threshold），副信号 = BT（热响应）；
+# 量程与阈值随格式声明，避免在检查器里按设备硬编码。
+# checks.* 逐项覆盖检查器全局阈值（合成侧 expected_findings 镜像同一份声明）。
+channel_layout:
+  main: BP
+  aux: BT
+  run_threshold: 100.0
+  off_threshold: 1.0
+  ranges:
+    BP: [-100.0, 2600.0]     # 实测 min -55.2 / max 1849.6，与物理规则 within(BP,-100,2600) 同口径
+    BT: [-40.0, 150.0]       # 风电发电机轴承温度物理域
+    BS: [-40.0, 150.0]
+    BU: [-40.0, 150.0]
+  companions: [A1, BS, BU]
+  checks:
+    freeze_min_minutes: 60
+    spike_z: 6.0               # 跨工况多峰分布，MAD 口径放宽（合成侧同口径）
+    spike_ratio_max: 0.0005
+    drift:
+      window_minutes: 1440     # 残差按 24h 窗口取均值
+      trend_windows: 5         # 滚动 5 日趋势（局部斜坡不被整段稀释）
+      slope_per_day: 1.2       # 归一化残差趋势上限（单位/天）
+      min_coverage: 0.3
+      min_windows: 3
+
+fields:
+  - name: rows
+    type: delimited
+    delimiter: ","
+    skip_lines: 1
+    column_names:
+      - fanId
+      - timestamp
+      - A1
+      - BP
+      - BS
+      - BT
+      - BU
+    column_types:
+      fanId:
+        type: uint32
+      timestamp:
+        type: datetime
+        format: "%Y/%m/%d %H:%M:%S"
+      A1:
+        type: float32
+        unit: "m/s"
+      BP:
+        type: float32
+        unit: "kW"
+      BS:
+        type: float32
+        unit: "degC"
+      BT:
+        type: float32
+        unit: "degC"
+      BU:
+        type: float32
+        unit: "degC"
+    on_short_row: skip

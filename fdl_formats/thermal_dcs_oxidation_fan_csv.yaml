@@ -1,0 +1,49 @@
+format: thermal_dcs_oxidation_fan_csv
+version: "1.0.0"
+media_type: timeseries
+description: "火电 DCS 6# 机组氧化风机工艺参数（1 分钟采样，GBK 编码 CSV）——
+  3 台风机电流(CF001, A)+导叶开度(CG001, %)；$SegmentID 恒为 0 系批次标识"
+
+encoding:
+  charset: gbk
+  compression: none
+
+fields:
+  - name: rows
+    type: delimited
+    delimiter: ","
+    skip_lines: 1
+    column_names:
+      - $Timestamp
+      - $SegmentID
+      - 60HTG11CF001-1.UNIT6@W6
+      - 60HTG11CG001.UNIT6@W6
+      - 60HTG12CF001-1.UNIT6@W6
+      - 60HTG12CG001.UNIT6@W6
+      - 60HTG13CF001-1.UNIT6@W6
+      - 60HTG13CG001.UNIT6@W6
+    column_types:
+      $Timestamp:
+        type: datetime
+        format: "%m/%d/%Y %H:%M:%S"
+      $SegmentID:
+        type: uint8
+      60HTG11CF001-1.UNIT6@W6:
+        type: float32
+        unit: "A"
+      60HTG11CG001.UNIT6@W6:
+        type: float32
+        unit: "%"
+      60HTG12CF001-1.UNIT6@W6:
+        type: float32
+        unit: "A"
+      60HTG12CG001.UNIT6@W6:
+        type: float32
+        unit: "%"
+      60HTG13CF001-1.UNIT6@W6:
+        type: float32
+        unit: "A"
+      60HTG13CG001.UNIT6@W6:
+        type: float32
+        unit: "%"
+    on_short_row: skip

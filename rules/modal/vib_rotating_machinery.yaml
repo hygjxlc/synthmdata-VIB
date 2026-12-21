@@ -1,0 +1,94 @@
+# vib_rotating_machinery — 风机振动波形物理规则（8 条，M6 兼容三元组）
+# 求值语义：constraint 成立 = 合法；不成立 = 违规项（见 physics_rules.RuleEngine）。
+# 变量（评估侧波形适配层 m14eval/adapters.py 由 Parquet + header 派生；单位 V / Hz / 无量纲）：
+#   V1=电压波形(V) / N=采样点数 / FS=采样率(Hz) / CH_COUNT=通道数 / RMS=有效值(V)
+#   PEAK=max(|V1|) / DC=均值(V) / KURT=峭度 / CREST=峰值因子 / CLIP_RATIO=满量程端点样本占比
+# 阈值来源：synthm/gates.py（G0_TOO_SHORT / G0_FS_ILLEGAL / G0_NO_CHANNEL / G0_ZERO /
+#   G1_CLIP clip_ratio_max=0.01；1 LSB=0.000305 V 来自 vibration_ad_raw.schema.json scale）。
+# 说明：G0–G4 中依赖任务声明参数（fault_hz / 阶次 / 容差）的条目不在本文件表达，
+#   留在生成侧 G2M/G3M 自检；本文件只收「数据本身物理上可不可能」的通用波形规则。
+version: 1
+device: rotating_machinery_fault
+modality: vibration
+usage:
+  modes: [accept]
+rules:
+  - id: VIB_SAMPLE_COUNT
+    name: 采样点数下界约束
+    category: range
+    scope: [vibration]
+    trigger: always
+    constraint: 'N >= 64'
+    severity: error
+    action: reject
+    message: 采样点数少于 64（G0_TOO_SHORT：无法构成有效波形）
+
+  - id: VIB_FS_LEGAL
+    name: 采样率合法域约束
+    category: range
+    scope: [vibration]
+    trigger: always
+    constraint: 'FS > 0 and FS <= 1000000'
+    severity: error
+    action: reject
+    message: 采样率非法（需 0 < FS <= 1e6 Hz，G0_FS_ILLEGAL）
+
+  - id: VIB_CHANNEL_PRESENT
+    name: 通道存在约束
+    category: range
+    scope: [vibration]
+    trigger: always
+    constraint: 'CH_COUNT >= 1'
+    severity: error
+    action: reject
+    message: 无通道（channel_count < 1，G0_NO_CHANNEL）
+
+  - id: VIB_NONZERO
+    name: 非全零约束
+    category: range
+    scope: [vibration]
+    trigger: always
+    constraint: 'PEAK > 0'
+    severity: error
+    action: reject
+    message: 波形全零（G0_ZERO：死数据）
+
+  - id: VIB_RMS_FLOOR
+    name: 有效值下界约束
+    category: range
+    scope: [vibration]
+    trigger: always
+    constraint: 'RMS >= 0.000305'
+    severity: error
+    action: reject
+    message: 有效值低于 1 LSB（0.000305 V，16bit 档）：常数/死通道
+
+  - id: VIB_NO_CLIP
+    name: 满量程削波约束
+    category: range
+    scope: [vibration]
+    trigger: always
+    constraint: 'CLIP_RATIO <= 0.01'
+    severity: warning
+    action: reject
+    message: 满量程端点样本占比超过 1%（G1_CLIP：ADC 饱和削波）
+
+  - id: VIB_KURT_BOUNDS
+    name: 峭度物理域约束
+    category: range
+    scope: [vibration]
+    trigger: always
+    constraint: 'KURT >= 1 and KURT <= 40'
+    severity: warning
+    action: reject
+    message: 峭度越出 [1, 40]（<1 数学不可能；>40 极端尖峰/野值）
+
+  - id: VIB_CREST_BOUNDS
+    name: 峰值因子物理域约束
+    category: range
+    scope: [vibration]
+    trigger: always
+    constraint: 'CREST >= 1 and CREST <= 30'
+    severity: warning
+    action: reject
+    message: 峰值因子越出 [1, 30]（<1 不可能；>30 极端冲击/野值）

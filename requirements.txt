@@ -7,4 +7,5 @@ pyarrow         # Parquet（标定读 + 归档写）
 soundfile       # FDL wav 委托解析（归档 parquet 转换）
 numpy           # 波形合成与统计
 scipy           # Hilbert 包络谱 / 分布对齐
+matplotlib      # scada_sim 可视化评估包（Agg 后端，无服务依赖）
 pytest          # 测试

@@ -10,6 +10,7 @@ import numpy as np
 import scipy.signal
 import scipy.stats
 
+from . import ALGORITHM_VERSION, CALIBER_VER
 from .task import TaskConfig
 from .writeback import VIB_FDL
 
@@ -41,14 +42,34 @@ def dist_alignment(real: np.ndarray, synth: np.ndarray,
 
 def build_run_json(task: TaskConfig, verdict: str, alignment: dict,
                    status: str, reject_reason: str | None,
-                   generated_refs: list[str]) -> dict:
+                   generated_refs: list[str],
+                   gate_summary: dict | None = None,
+                   mechanism: dict | None = None) -> dict:
     """Switch10 运行档案：六项字段（task_id/config_ver/algorithm/
     input_samples/params/quality）+ status/reject_reason/generated_refs/
-    occurred_at（规格 §四.3，与方案 §5.2 权威示例同构）。"""
+    occurred_at（规格 §四.3，与方案 §5.2 权威示例同构）。
+
+    gate_summary：G0–G4 闸门逐项结果（P1 起）。为 None 时不写该字段，
+    旧档案格式不变。
+
+    algorithm 为 `{name, version}` 对象（version 取生成器代码常量），
+    另含 caliber_ver（口径版本）与 quality.training_usability 占位。
+    """
+    quality = {
+        "m6_pass_rate": 1.0 if verdict == "pass" else 0.0,
+        "dist_alignment": alignment,
+        "ai_detect_rate": None,
+        "training_usability": None,
+        "manual_check": None,
+        "downstream_gain": None,
+    }
+    if gate_summary is not None:
+        quality["gates"] = gate_summary
     return {
         "task_id": task.task_id,
         "config_ver": task.config_ver,
-        "algorithm": task.algorithm,
+        "caliber_ver": CALIBER_VER,
+        "algorithm": {"name": task.algorithm, "version": ALGORITHM_VERSION},
         "input_samples": {
             "seed_set": [task.synthesis.seed],
             "sample_ref": task.calibration.source,
@@ -59,18 +80,21 @@ def build_run_json(task: TaskConfig, verdict: str, alignment: dict,
             },
         },
         "params": {
-            "bearing": task.bearing.model_dump(),
+            # EC 族无轴承几何：写 null 而不是 omit，保持 params 键结构稳定
+            "bearing": (task.bearing.model_dump()
+                        if task.bearing is not None else None),
             "fault": task.fault.model_dump(),
             "operating": task.operating.model_dump(),
             "synthesis": task.synthesis.model_dump(),
+            "acquisition": task.acquisition.model_dump(),
+            # EC 字段只在 EC 任务上出现：BD 的 run.json 保持逐字节不变
+            **({"ec": task.ec.model_dump()} if task.ec is not None else {}),
+            # 多模态字段只在模态任务上出现：BD/EC 的 run.json 保持逐字节不变
+            **({"mode": task.mode.model_dump()}
+               if task.mode is not None else {}),
+            **({"mechanism": mechanism} if mechanism else {}),
         },
-        "quality": {
-            "m6_pass_rate": 1.0 if verdict == "pass" else 0.0,
-            "dist_alignment": alignment,
-            "ai_detect_rate": None,
-            "manual_check": None,
-            "downstream_gain": None,
-        },
+        "quality": quality,
         "status": status,
         "reject_reason": reject_reason,
         "generated_refs": generated_refs,
@@ -86,7 +110,7 @@ def build_descriptor(task: TaskConfig) -> dict:
         "generated_data_indicator": 1,
         "task_id": task.task_id,
         "config_ver": task.config_ver,
-        "algorithm": task.algorithm,
+        "algorithm": {"name": task.algorithm, "version": ALGORITHM_VERSION},
         "modality": task.modality,
         "annotation_method": None,
         "annotator": None,
@@ -96,7 +120,9 @@ def build_descriptor(task: TaskConfig) -> dict:
 
 def archive(task: TaskConfig, bin_path: str | Path, verdict: str,
             alignment: dict, status: str, reject_reason: str | None,
-            report_path: str | Path) -> dict[str, str]:
+            report_path: str | Path,
+            gate_summary: dict | None = None,
+            mechanism: dict | None = None) -> dict[str, str]:
     """⑤ 归档：.bin → Parquet（FDL converter 同源 schema）→ EVT 描述文件
     → audit/<task_id>.run.json。三件套任一缺件抛 RuntimeError（失败即停）。"""
     from app.fdl.converter import convert
@@ -136,7 +162,7 @@ def archive(task: TaskConfig, bin_path: str | Path, verdict: str,
         refs.append(str(Path(report_path).relative_to(out_root))
                     .replace("\\", "/"))
     run_json = build_run_json(task, verdict, alignment, status,
-                              reject_reason, refs)
+                              reject_reason, refs, gate_summary, mechanism)
     run_path = task_dir / "audit" / f"{task.task_id}.run.json"
     run_path.parent.mkdir(parents=True, exist_ok=True)
     run_path.write_text(

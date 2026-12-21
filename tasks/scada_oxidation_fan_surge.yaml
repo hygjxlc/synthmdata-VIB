@@ -1,0 +1,38 @@
+task_id: SYN-SCADA-20260917-002
+config_ver: "Switch10-CFG-2026-09-17"
+
+modality: timeseries
+algorithm: scada_state_machine
+
+asset:
+  template: oxidation_fan
+  units: ["11", "12", "13"]
+  channels: [current, guide_vane]
+
+fault:
+  type: surge                          # 喘振：周期性 burst（mild 1% 幅度 / 30min 周期 / on30-off120）
+  severity: mild
+  target_unit: "11"
+  signal: current
+  window:
+    start_day: 5
+    duration_days: 15
+
+operating:
+  duration_days: 30
+  sample_interval_s: 60
+  start_time: "2024-01-01 00:00:00"
+
+calibration:
+  source: samples/thermal_dcs_oxidation_fan_csv.parquet
+  fdl: fdl_formats/thermal_dcs_oxidation_fan_csv.yaml
+  scale_mode: phase_b
+
+synthesis:
+  seed: 42
+
+posterior:
+  interpreter: noisecheck/.venv/Scripts/python.exe
+
+output:
+  root: synthetic

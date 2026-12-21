@@ -1,0 +1,121 @@
+# scada_wind_gen_bt — 风电发电机轴承温度 SCADA 时序物理规则（10 条，M6 兼容三元组）
+# 求值语义：constraint 成立 = 合法；不成立 = 违规项（见 physics_rules.RuleEngine）。
+# 变量：BP=有功功率(kW) / BS,BT,BU=三路发电机轴承温度(℃) / A1=风速(m/s)。
+# 阈值来源：sample_real_out/wind_gen_bt_00{4,5}.profile.json（实测零违反为基线）。
+version: 1
+rules_ver: wind_gen_bt-v1
+device: wind_gen_bt
+modality: timeseries
+usage:
+  modes: [accept]
+# 规则规模披露口径（rules_coverage = 已落/target）：对照 docs/design/规则分类清单/
+# 01_可直接生成约束_47条.md 的 M6 规则清单，现有通道（BP/BS/BT/BU/A1）可达子集
+# 已全部落盘，其余条目依赖本设备缺失列（转速/桨距角/绕组电流等），待数据接入后补足。
+coverage:
+  target: 50
+  basis: 规则分类清单/01_可直接生成约束_47条.md（现有通道可达子集）
+# 严重度加权通过率权重（physics_rules.RuleEngine.evaluate_detail → quality.m6_pass_rate）
+scoring:
+  weights:
+    error: 3.0
+    warning: 1.0
+rules:
+  - id: RANGE_WT_POWER
+    name: 有功功率量程约束
+    category: range
+    scope: [timeseries]
+    trigger: always
+    constraint: 'within(BP, -100, 2600)'
+    severity: error
+    action: reject
+    message: 有功功率超出机组量程 [-100, 2600] kW（负值容差 = 倒转/测量噪声）
+
+  - id: RANGE_WT_BEARING_TEMP
+    name: 轴承温度量程约束
+    category: range
+    scope: [timeseries]
+    trigger: always
+    constraint: 'within(BS, -40, 150) and within(BT, -40, 150) and within(BU, -40, 150)'
+    severity: error
+    action: reject
+    message: 发电机轴承温度超出物理域 [-40, 150] ℃
+
+  - id: COUPL_WT_RUN_TEMP_HIGHER
+    name: 运行-温度抬升约束
+    category: coupling
+    scope: [timeseries]
+    trigger: always
+    constraint: 'count(BP > 100) == 0 or quantile(BT[BP > 100], 0.5) >= quantile(BT[BP <= 1], 0.5) - 2'
+    severity: error
+    action: reject
+    message: 运行态轴承温度中位数低于停机态（热响应方向失配）
+
+  - id: COUPL_WT_STOP_TEMP_CAP
+    name: 停机-温度上界约束
+    category: coupling
+    scope: [timeseries]
+    trigger: always
+    constraint: 'count(BP <= 1) == 0 or maxv(BT[BP <= 1]) <= quantile(BT[BP > 100], 0.99) + 5'
+    severity: warning
+    action: reject
+    message: 停机态轴承温度高于运行态 p99（冷却过程异常保温）
+
+  - id: TSEQ_WT_POWER_SWITCH_RATE
+    name: 功率阶跃约束
+    category: temporal
+    scope: [timeseries]
+    trigger: always
+    constraint: 'max_abs_diff(BP) <= 1900'
+    severity: warning
+    action: reject
+    message: 相邻分钟功率跳变超过 1900 kW（启停瞬变越界）
+
+  - id: TSEQ_WT_RUN_SHARE
+    name: 运行态时长占比约束
+    category: temporal
+    scope: [timeseries]
+    trigger: always
+    constraint: 'ratio(BP > 100) >= 0.45'
+    severity: warning
+    action: reject
+    message: 运行态（功率 > 100 kW）时长占比低于 45%（生成器功率水平过低）
+
+  - id: TSEQ_WT_TEMP_RATE
+    name: 轴承温度变化率兜底约束
+    category: temporal
+    scope: [timeseries]
+    trigger: always
+    constraint: 'max_abs_diff(BT) <= 60'
+    severity: error
+    action: reject
+    message: 轴承温度相邻分钟跳变超过 60 ℃（物理不可能，阶跃/野值兜底）
+
+  - id: COUPL_WT_POWER_LEVEL
+    name: 运行功率水平约束
+    category: coupling
+    scope: [timeseries]
+    trigger: always
+    constraint: 'count(BP > 100) == 0 or between(quantile(BP[BP > 100], 0.5), 300, 2200)'
+    severity: warning
+    action: reject
+    message: 运行态功率中位数越出 [300, 2200] kW（机组出力水平异常）
+
+  - id: COUPL_WT_ROTATION
+    name: 机组可用率约束
+    category: coupling
+    scope: [timeseries]
+    trigger: always
+    constraint: 'ratio(BP > 1) >= 0.6'
+    severity: warning
+    action: reject
+    message: 机组停机（功率 ≤ 1）时长占比超过 40%（可用率异常）
+
+  - id: RANGE_WT_WIND_SPEED
+    name: 风速物理域约束
+    category: range
+    scope: [timeseries]
+    trigger: always
+    constraint: 'within(A1, -1, 50)'
+    severity: error
+    action: reject
+    message: 风速超出物理域 [-1, 50] m/s（负风速/飓风级越界）

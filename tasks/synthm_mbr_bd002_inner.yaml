@@ -1,0 +1,46 @@
+# 落地任务②：MBR-BD-002 主轴轴承内圈（同一标定源，仅换位置）
+#
+# 与外圈任务唯一差异是 location: inner_race → modulation_index=0.4、
+# 调制频率=fr=0.2458 Hz、特征频率取 BPFI 阶次 28（= (n/2)(1+d/D)，n=40、
+# d/D=0.4）。这个任务没有本地实测正例，它的用途是做**边带自洽对照**：
+# 与外圈任务在同 seed、同标定源下，包络谱必须出现 ±fr 边带，而外圈不得有。
+task_id: SYN-VIB-20261211-002
+config_ver: "MBR-BD002-CFG-2026-12-11"
+
+modality: vibration
+algorithm: bearing_impact_response
+
+bearing:
+  n_balls: 40
+  ball_diameter_mm: 320.0
+  pitch_diameter_mm: 800.0
+  contact_angle_deg: 0.0
+
+fault:
+  location: inner_race
+  characteristic_order: 28.0
+  severity_band: moderate
+  modulation_index: 0.4
+
+operating:
+  shaft_rpm: 14.75
+  sample_rate_hz: 2560
+  duration_s: 51.2
+
+calibration:
+  source: ../data/hn_fdl_verify/ZD-WP-RM-FL-MBR-BD-002/ZD-WP-RM-FL-MBR-BD-002-VIB-0001.json
+  fdl: fdl_formats/vibration_ad_raw.yaml
+  position_id: 51
+
+synthesis:
+  seed: 42
+  jitter_pct: 0.5
+  snr_db: 6
+  harmonics: 3
+
+posterior:
+  interpreter: noisecheck/.venv/Scripts/python.exe
+  cli: noisecheck/app/cli/noise_check.py
+
+output:
+  root: synthetic

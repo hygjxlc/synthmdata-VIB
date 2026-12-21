@@ -16,3 +16,8 @@ _FDL_ROOT = _ROOT.parent / "FDL-engine"
 
 if str(_FDL_ROOT) not in sys.path:
     sys.path.insert(0, str(_FDL_ROOT))
+
+# 生成器代码常量：run.json 的 algorithm.version 与 caliber_ver（口径版本）。
+# 生成逻辑/口径变更时递增；不随任务 YAML 变化。
+ALGORITHM_VERSION = "1.0.0"
+CALIBER_VER = "CS-VIB-2026-12-17-A"

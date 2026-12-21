@@ -1,0 +1,35 @@
+task_id: SYN-GENBT-20261211-001
+config_ver: "Switch10-CFG-2026-12-11"
+
+modality: timeseries
+algorithm: wind_gen_bt_state_machine
+
+# 交叉验证任务：用 005（宁武 07#）标定生成 clean，产物用于检验「以 004 口径判」是否成立。
+# 与 gen_bt_004_normal.yaml 唯一差异是 calibration.source 与 fan_id，其余口径保持一致。
+asset:
+  template: wind_gen_bt
+  units: ["01"]
+  channels: [power, bearing_temp]
+  fan_id: 12969                         # 华能 ZD-WP-RM-FL-GEN-BT-005（宁武 07#）
+
+fault:
+  type: none                            # 正常基线（无故障注入）
+
+operating:
+  duration_days: 30
+  sample_interval_s: 60
+  start_time: "2024-01-01 00:00:00"
+
+calibration:
+  source: sample_real_out/wind_gen_bt_005.parquet
+  fdl: fdl_formats/wind_gen_bt_csv.yaml
+  scale_mode: phase_b
+
+synthesis:
+  seed: 42
+
+posterior:
+  interpreter: noisecheck/.venv/Scripts/python.exe
+
+output:
+  root: synthetic

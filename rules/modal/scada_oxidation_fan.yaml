@@ -1,0 +1,109 @@
+# scada_oxidation_fan — 氧化风机 SCADA 时序物理规则（9 条，M6 兼容三元组）
+# 求值语义：constraint 成立 = 合法；不成立 = 违规项（见 physics_rules.RuleEngine）。
+version: 1
+rules_ver: oxidation_fan-v1
+device: oxidation_fan
+modality: timeseries
+usage:
+  modes: [accept]
+# 规则规模披露口径（rules_coverage = 已落/target）：对照 docs/design/规则分类清单/
+# 01_可直接生成约束_47条.md 的 M6 规则清单，现有通道可达子集已全部落盘，
+# 其余条目依赖本设备缺失列（有功/转速/三相电流/温度等），待数据接入后补足。
+coverage:
+  target: 50
+  basis: 规则分类清单/01_可直接生成约束_47条.md（现有通道可达子集）
+# 严重度加权通过率权重（physics_rules.RuleEngine.evaluate_detail → quality.m6_pass_rate）
+scoring:
+  weights:
+    error: 3.0
+    warning: 1.0
+rules:
+  - id: RANGE_DCS_FAN_CURRENT
+    name: 电流量程约束
+    category: range
+    scope: [timeseries]
+    trigger: always
+    constraint: 'within(CF001, 0, 16500) and within(CF002, 0, 16500) and within(CF003, 0, 16500)'
+    severity: error
+    action: reject
+    message: 电流超出 DCS 量程 [0, 16500]
+
+  - id: RANGE_DCS_FAN_VANE
+    name: 导叶量程约束
+    category: range
+    scope: [timeseries]
+    trigger: always
+    constraint: 'within(CG001, -2, 102) and within(CG002, -2, 102) and within(CG003, -2, 102)'
+    severity: error
+    action: reject
+    message: 导叶开度超出 DCS 量程 [-2, 102]
+
+  - id: COUPL_FAN_RUN_LINK
+    name: 运行-导叶联动约束
+    category: coupling
+    scope: [timeseries]
+    trigger: always
+    constraint: '(count(CF001 > 100) == 0 or quantile(CG001[CF001 > 100], 0.05) >= 30) and (count(CF002 > 100) == 0 or quantile(CG002[CF002 > 100], 0.05) >= 30) and (count(CF003 > 100) == 0 or quantile(CG003[CF003 > 100], 0.05) >= 30)'
+    severity: error
+    action: reject
+    message: 运行态电流下导叶开度 p05 低于 30（运行-导叶耦合失配）
+
+  - id: COUPL_FAN_STOP_VANE
+    name: 停机-导叶闭合约束
+    category: coupling
+    scope: [timeseries]
+    trigger: always
+    constraint: 'maxv(CG001[CF001 <= 1]) <= 6 and maxv(CG002[CF002 <= 1]) <= 6 and maxv(CG003[CF003 <= 1]) <= 6'
+    severity: error
+    action: reject
+    message: 停机（电流 ≤ 1）时导叶未闭合（> 6）
+
+  - id: COUPL_FAN_STANDBY_VANE
+    name: 备用-导叶低开度约束
+    category: coupling
+    scope: [timeseries]
+    trigger: always
+    constraint: 'maxv(CG001[long_standby(CF001)]) <= 5 and maxv(CG002[long_standby(CF002)]) <= 5 and maxv(CG003[long_standby(CF003)]) <= 5'
+    severity: warning
+    action: reject
+    message: 长时间备用（≥60min 低电流）期间导叶开度未保持低位（> 5）
+
+  - id: TSEQ_FAN_SWITCH_RATE
+    name: 中值带滞留约束
+    category: temporal
+    scope: [timeseries]
+    trigger: always
+    constraint: 'max_run_length(between(CF001, 100, 1000)) <= 10 and max_run_length(between(CF002, 100, 1000)) <= 10 and max_run_length(between(CF003, 100, 1000)) <= 10'
+    severity: warning
+    action: reject
+    message: 电流在过渡中值带 (100, 1000) 滞留超过 10 分钟
+
+  - id: TSEQ_FAN_RUN_DWELL
+    name: 运行段最短驻留约束
+    category: temporal
+    scope: [timeseries]
+    trigger: always
+    constraint: 'min_run_length(CF001 > 100) >= 10 and min_run_length(CF002 > 100) >= 10 and min_run_length(CF003 > 100) >= 10'
+    severity: warning
+    action: reject
+    message: 存在短于 10 分钟的运行段（频繁启停抖动）
+
+  - id: TSEQ_FAN_HOLD_STABLE
+    name: 低值域导叶稳定约束
+    category: temporal
+    scope: [timeseries]
+    trigger: always
+    constraint: 'max_abs_diff(CG001[CF001 <= 100]) <= 0.5 and max_abs_diff(CG002[CF002 <= 100]) <= 0.5 and max_abs_diff(CG003[CF003 <= 100]) <= 0.5'
+    severity: warning
+    action: reject
+    message: 低值域导叶相邻帧跳变超过 0.5（悬停不稳）
+
+  - id: COUPL_FAN_ROTATION
+    name: 三台轮换覆盖约束
+    category: coupling
+    scope: [timeseries]
+    trigger: always
+    constraint: 'ratio((CF001 > 1) | (CF002 > 1) | (CF003 > 1)) >= 0.85'
+    severity: warning
+    action: reject
+    message: 三台同时处于停机（电流 ≤ 1）的时长占比超过 15%

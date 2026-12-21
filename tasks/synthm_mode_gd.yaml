@@ -1,0 +1,46 @@
+# 落地任务①：GD 齿轮损伤（经典旋转机械振动故障 · 必须新增组）
+#
+# 机理：啮合频率 GMF = z·fr 载波，[1+Σm·cos(2πj·fr·t)] 转频调制边带，
+#       叠加每转一次的裂纹冲击（落标定共振带）。
+# 标定源：GEN-EC-001 实测记录（fs=2560 / 131072 点 / rms=0.1189）
+#        仅在标定源层面复用其背景噪声与能量尺度，故障机理由 mode 决定。
+# 参数：shaft_rpm=1500 → fr=25 Hz；z=40 → GMF=1000 Hz < 0.45·fs=1152 Hz
+#       severity_band=moderate → 主导度 0.55 / 调制深度 0.25
+task_id: SYN-VIB-20261215-001
+config_ver: "Switch10-CFG-2026-12-15"
+
+modality: vibration
+algorithm: rotating_machinery_fault
+
+mode:
+  mode: GD
+  gear_teeth: 40
+  sideband_order: 1.0
+
+fault:
+  severity_band: moderate
+
+operating:
+  shaft_rpm: 1500
+  sample_rate_hz: 2560
+  duration_s: 51.2
+
+calibration:
+  source: ../data/hn_fdl_by_fault/WP-GEN-EC/sample/ZD-WP-RM-FL-GEN-EC-001-VIB-0001.json.head.json
+  fdl: fdl_formats/vibration_ad_raw.yaml
+  position_id: 1
+  # 非冲击模态无结构共振带：显式锁定，避免自动搜索高频峰越过 0.45·fs
+  resonance_hz: 600.0
+
+synthesis:
+  seed: 42
+  jitter_pct: 0.0
+  snr_db: 20
+  harmonics: 3
+
+posterior:
+  interpreter: noisecheck/.venv/Scripts/python.exe
+  cli: noisecheck/app/cli/noise_check.py
+
+output:
+  root: synthetic

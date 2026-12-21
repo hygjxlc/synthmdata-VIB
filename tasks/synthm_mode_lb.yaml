@@ -1,0 +1,41 @@
+# 落地任务⑦：LB 主轴/发电机润滑故障（建议新增组 · 有真实数据）
+#
+# 机理：油膜涡动（whirl_order=0.45×fr）主导 + 弱 1×/2× 伴生，低峭度。
+# 参数：shaft_rpm=1500 → fr=25 Hz，涡动 ≈ 11.25 Hz；
+#       severity_band=moderate → 主导度 0.32
+task_id: SYN-VIB-20261215-007
+config_ver: "Switch10-CFG-2026-12-15"
+
+modality: vibration
+algorithm: rotating_machinery_fault
+
+mode:
+  mode: LB
+  whirl_order: 0.45
+
+fault:
+  severity_band: moderate
+
+operating:
+  shaft_rpm: 1500
+  sample_rate_hz: 2560
+  duration_s: 51.2
+
+calibration:
+  source: ../data/hn_fdl_by_fault/WP-GEN-EC/sample/ZD-WP-RM-FL-GEN-EC-001-VIB-0001.json.head.json
+  fdl: fdl_formats/vibration_ad_raw.yaml
+  position_id: 1
+  resonance_hz: 600.0
+
+synthesis:
+  seed: 42
+  jitter_pct: 0.0
+  snr_db: 20
+  harmonics: 3
+
+posterior:
+  interpreter: noisecheck/.venv/Scripts/python.exe
+  cli: noisecheck/app/cli/noise_check.py
+
+output:
+  root: synthetic

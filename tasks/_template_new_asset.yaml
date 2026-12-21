@@ -1,0 +1,63 @@
+# 新机型最小 task.yaml 模板（gen_bt_sim）。
+# 用法：拷到 tasks/<新机型>.yaml，至少改 4 处：
+#   task_id（须 SYN-<模态>-<yyyymmdd>-<3位序号>）、calibration.source、synthesis.seed、asset.fan_id。
+# 跑之前先预检标定源充分性：
+#   python -m gen_bt_sim.adequacy <源.parquet>
+# guards 段全部可选，不填即自动回落；详见 docs/design/合成工具上机清单_表头契约标定与守卫.md §6。
+task_id: SYN-GENBT-20261214-001
+config_ver: "1.0"
+
+modality: timeseries
+algorithm: wind_gen_bt_state_machine
+
+asset:
+  template: wind_gen_bt
+  units: ["01"]
+  channels: [power, bearing_temp]
+  fan_id: 12613                          # 改：新机组点表编码（004=12613 / 005=12969）
+
+fault:
+  type: none                             # none / bearing_drift / sensor
+  # type: bearing_drift
+  # severity: mild                       # mild / moderate / severe
+  # target_unit: "01"
+  # signal: bearing_temp                 # bearing_drift 只作用于 bearing_temp
+  # window: {start_day: 10, duration_days: 10}
+  # type: sensor
+  # sensor_subtype: drift                # drift / freeze / step / spike
+
+operating:
+  duration_days: 30                      # 7–180
+  sample_interval_s: 60
+  start_time: "2024-01-01 00:00:00"
+
+calibration:
+  source: sample_real_out/<源>.parquet   # 改：≥30 天健康样本，路径相对 synthmdata/
+  fdl: fdl_formats/wind_gen_bt_csv.yaml
+  scale_mode: phase_b
+
+synthesis:
+  seed: 43                               # 改：随机种子
+
+guards:                                  # 可选，不填即用推导/默认
+  # tau_min: 2.0
+  # tau_max: 60.0
+  # min_seg: {H: 120, L: 10, "-": 10}     # 不填由源段长 L90 推导；低于现役下限时取现役值
+  # seg_clip: {H: [30, 4320], L: [1, 720], "-": [1, 2880]}
+  # power_knee: 1650.0                   # 不填由源 bp_p99 × 0.9 推导
+  # power_cap: 1849.5                    # 不填由源 bp_max × 1.002 推导
+  # temp_range: {lo: -40.0, hi: 150.0}   # 不填由源 0.1/99.9 分位 ±2℃ 推导（仅记录）
+  # off_noise: 0.05                      # 不填由源停机段分段 std 中位推导
+  # sb_temp_jitter: 0.3                  # 不填由源低值态 BT 分段 std 中位推导
+  # a1_noise_frac: 0.5
+  # fault_gain_frac: 0.5                 # 只能人工：健康样本里没有故障
+  # freeze_hold_min: 60                  # 只能人工：来自契约 checks
+  # tv_max: 0.15                         # 是容差不是统计量，保持默认
+  # run_share_min: 0.45                  # 不填由源运行占比 × 0.85 推导
+  strict: false                          # false=精度门降级为警告；true=失败即停
+
+posterior:
+  interpreter: noisecheck/.venv/Scripts/python.exe
+
+output:
+  root: synthetic

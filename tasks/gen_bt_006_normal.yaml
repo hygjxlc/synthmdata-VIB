@@ -1,0 +1,23 @@
+task_id: SYN-GENBT-20261211-002
+config_ver: "Switch10-CFG-2026-12-11"
+asset:
+  template: wind_gen_bt
+  units: ["01"]
+  channels: [power, bearing_temp]
+  fan_id: 13029                         # 华能 ZD-WP-RM-FL-GEN-BT-006（宁武 78#，同站异机）
+fault:
+  type: none
+operating:
+  duration_days: 30
+  sample_interval_s: 60
+  start_time: "2024-01-01 00:00:00"
+calibration:
+  source: sample_real_out/wind_gen_bt_006.parquet
+  fdl: fdl_formats/wind_gen_bt_csv.yaml
+  scale_mode: phase_b
+synthesis:
+  seed: 42
+posterior:
+  interpreter: noisecheck/.venv/Scripts/python.exe
+output:
+  root: synthetic

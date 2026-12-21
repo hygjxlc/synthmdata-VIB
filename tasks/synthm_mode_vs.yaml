@@ -1,0 +1,41 @@
+# 落地任务⑥：VS 振动传感器与测量通道故障（建议新增组 · 有真实数据）
+#
+# 机理：传感器/采集通道异常（非机械故障），默认 dc_offset 直流偏置；
+#       可选 flatline / dropout / spike。不带 1× 机械载波（主导度 ≤ 0.3）。
+# 参数：severity_band=moderate → |DC|/σ = 3.0
+task_id: SYN-VIB-20261215-006
+config_ver: "Switch10-CFG-2026-12-15"
+
+modality: vibration
+algorithm: rotating_machinery_fault
+
+mode:
+  mode: VS
+  channel_fault: dc_offset
+
+fault:
+  severity_band: moderate
+
+operating:
+  shaft_rpm: 1500
+  sample_rate_hz: 2560
+  duration_s: 51.2
+
+calibration:
+  source: ../data/hn_fdl_by_fault/WP-GEN-EC/sample/ZD-WP-RM-FL-GEN-EC-001-VIB-0001.json.head.json
+  fdl: fdl_formats/vibration_ad_raw.yaml
+  position_id: 1
+  resonance_hz: 600.0
+
+synthesis:
+  seed: 42
+  jitter_pct: 0.0
+  snr_db: 20
+  harmonics: 3
+
+posterior:
+  interpreter: noisecheck/.venv/Scripts/python.exe
+  cli: noisecheck/app/cli/noise_check.py
+
+output:
+  root: synthetic
